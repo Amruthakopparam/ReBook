@@ -1,16 +1,443 @@
+
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#354024"><title>ReBook Admin Controls</title><style>
-:root{font-family:Inter,system-ui,sans-serif;color:#292719;background:#f5f1e9}*{box-sizing:border-box}body{margin:0}.wrap{max-width:850px;margin:40px auto;padding:20px}.brand{font-weight:800;color:#354024;letter-spacing:.04em}.card{background:#fff;border:1px solid #e1d8c9;border-radius:18px;padding:24px;margin:18px 0;box-shadow:0 8px 30px #392d1510}h1{font-size:clamp(28px,5vw,42px);margin:12px 0}h2{margin:0 0 8px;font-size:20px}.muted{color:#716d60;line-height:1.55}.field{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:15px 0;border-bottom:1px solid #eee8de}.field:last-child{border:0}.field p{margin:4px 0 0;color:#777}.mode{display:flex;gap:10px;flex-wrap:wrap}.mode button,button.primary{border:0;border-radius:10px;padding:12px 16px;background:#354024;color:#fff;font-weight:700;cursor:pointer}.mode button.secondary{background:#e9e3d8;color:#354024}.switch{width:48px;height:27px;accent-color:#354024}.row{display:grid;gap:8px;margin:12px 0}input{padding:12px;border:1px solid #d9d1c4;border-radius:9px;width:100%}.status{padding:12px;border-radius:10px;background:#f2eee6;margin-top:14px;white-space:pre-wrap}.warn{background:#fff3d9}.hidden{display:none!important}button:disabled{opacity:.5;cursor:not-allowed}footer{font-size:13px;color:#777;margin:24px 0}
-</style></head><body><main class="wrap"><div class="brand">REBOOK · ADMIN</div><h1>Control your reading community.</h1><p class="muted">Manage public access and community features. These settings are stored in Supabase and can only be changed by an account granted administrator access.</p>
-<section class="card" id="setup"><h2>Connect administrator account</h2><p class="muted">Enter your Supabase project URL and publishable (anon) key. These are browser-safe values when database security policies are installed.</p><div class="row"><label>Project URL<input id="url" placeholder="https://your-project.supabase.co"></label></div><div class="row"><label>Publishable / anon key<input id="key" placeholder="sb_publishable_… or anon key"></label></div><div class="row"><label>Email<input id="email" type="email" autocomplete="username"></label></div><div class="row"><label>Password<input id="password" type="password" autocomplete="current-password"></label></div><button class="primary" id="connect">Sign in & load settings</button></section>
-<section class="card hidden" id="panel"><div class="mode"><button id="publicMode">Public mode</button><button class="secondary" id="restrictedMode">Restricted mode</button></div><p class="muted" id="modeHelp">Public mode permits community participation according to the switches below.</p><div id="settings"></div><button class="primary" id="save">Save settings</button><button id="signout" class="secondary" style="margin-left:8px">Sign out</button><div class="status" id="status" role="status"></div></section>
-<section class="card warn"><h2>Important launch note</h2><p class="muted">Restricted mode controls ReBook application permissions. It does not password-protect the hosting URL itself. To make the entire website inaccessible to visitors, configure hosting-level access protection as a separate step. Closing registration in this panel must be paired with disabling sign-ups in Supabase Auth.</p></section>
-<footer>ReBook Admin Companion · Do not share your password. Never place a Supabase service-role key here.</footer></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-let client=null,settings={site_mode:'public',public_can_browse:true,public_can_read:true,registration_enabled:true,book_submissions_enabled:true,borrowing_enabled:true};
-const $=id=>document.getElementById(id);const fields=[['public_can_browse','Allow everyone to browse physical listings','Visitors can discover the exchange catalogue.'],['public_can_read','Allow everyone to read open-access books','Digital reading still depends on each publisher’s licence and access rules.'],['registration_enabled','Allow new registrations','Also disable sign-ups in Supabase Auth when switched off.'],['book_submissions_enabled','Allow member book submissions','New physical book listings are accepted.'],['borrowing_enabled','Allow borrowing and exchange requests','Controls new physical book requests.']];
-function draw(){ $('panel').classList.remove('hidden');$('settings').innerHTML=fields.map(([k,t,d])=>`<div class="field"><div><strong>${t}</strong><p>${d}</p></div><input class="switch" type="checkbox" data-key="${k}" ${settings[k]?'checked':''}></div>`).join('');$('modeHelp').textContent=settings.site_mode==='public'?'Public mode: community actions are available when their switches are enabled.':'Restricted mode: member submissions and borrowing are disabled for ordinary users.';$('publicMode').className=settings.site_mode==='public'?'':'secondary';$('restrictedMode').className=settings.site_mode==='restricted'?'':'secondary';}
-$('connect').onclick=async()=>{try{client=window.supabase.createClient($('url').value.trim(),$('key').value.trim());const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;const {data:s,error:e}=await client.rpc('get_rebook_settings');if(e)throw e;settings=s;draw();$('status').textContent='Signed in. Settings loaded from the database.';}catch(e){$('status').textContent=e.message||String(e)}};
-$('publicMode').onclick=()=>{settings.site_mode='public';draw()};$('restrictedMode').onclick=()=>{settings.site_mode='restricted';draw()};$('save').onclick=async()=>{try{for(const el of document.querySelectorAll('[data-key]'))settings[el.dataset.key]=el.checked;const {data,error}=await client.rpc('update_rebook_settings',{p_site_mode:settings.site_mode,p_public_can_browse:settings.public_can_browse,p_public_can_read:settings.public_can_read,p_registration_enabled:settings.registration_enabled,p_book_submissions_enabled:settings.book_submissions_enabled,p_borrowing_enabled:settings.borrowing_enabled});if(error)throw error;settings=data;draw();$('status').textContent='Saved successfully. Database permissions are enforced by the installed SQL policies and RPCs.';}catch(e){$('status').textContent=e.message||String(e)}};
-$('signout').onclick=async()=>{if(client)await client.auth.signOut();$('panel').classList.add('hidden');$('status').textContent='Signed out.'};
-</script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#354024">
+<title>ReBook Admin Controls</title>
+
+<style>
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #292719;
+  background: #f5f1e9;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+.wrap {
+  max-width: 850px;
+  margin: 40px auto;
+  padding: 20px;
+}
+
+.brand {
+  font-weight: 800;
+  color: #354024;
+  letter-spacing: .04em;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e1d8c9;
+  border-radius: 18px;
+  padding: 24px;
+  margin: 18px 0;
+  box-shadow: 0 8px 30px #392d1510;
+}
+
+h1 {
+  font-size: clamp(28px, 5vw, 42px);
+  margin: 12px 0;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.muted {
+  color: #716d60;
+  line-height: 1.55;
+}
+
+.field {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid #eee8de;
+}
+
+.field:last-child { border: 0; }
+
+.field p {
+  margin: 4px 0 0;
+  color: #777;
+}
+
+.mode {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mode button,
+button.primary {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: #354024;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mode button.secondary {
+  background: #e9e3d8;
+  color: #354024;
+}
+
+.switch {
+  width: 48px;
+  height: 27px;
+  accent-color: #354024;
+}
+
+.row {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+input {
+  padding: 12px;
+  border: 1px solid #d9d1c4;
+  border-radius: 9px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.status {
+  padding: 12px;
+  border-radius: 10px;
+  background: #f2eee6;
+  margin-top: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.warn { background: #fff3d9; }
+
+.hidden { display: none !important; }
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+footer {
+  font-size: 13px;
+  color: #777;
+  margin: 24px 0;
+}
+</style>
+</head>
+
+<body>
+<main class="wrap">
+
+<div class="brand">REBOOK · ADMIN</div>
+
+<h1>Control your reading community.</h1>
+
+<p class="muted">
+Manage public access and community features.
+These settings are stored in Supabase and can only
+be changed by an account granted administrator access.
+</p>
+
+<section class="card" id="setup">
+<h2>Connect administrator account</h2>
+
+<p class="muted">
+Enter your Supabase project URL and publishable
+(anon) key. Never use your service-role key here.
+</p>
+
+<div class="row">
+<label>
+Project URL
+<input id="url" type="url"
+placeholder="https://your-project.supabase.co">
+</label>
+</div>
+
+<div class="row">
+<label>
+Publishable / anon key
+<input id="key" type="text"
+placeholder="Paste your Supabase anon key">
+</label>
+</div>
+
+<div class="row">
+<label>
+Email
+<input id="email" type="email"
+autocomplete="username">
+</label>
+</div>
+
+<div class="row">
+<label>
+Password
+<input id="password" type="password"
+autocomplete="current-password">
+</label>
+</div>
+
+<button class="primary" id="connect" type="button">
+Sign in & load settings
+</button>
+
+<div class="status" id="status" role="status">
+Enter your Supabase details to connect.
+</div>
+</section>
+
+<section class="card hidden" id="panel">
+
+<div class="mode">
+<button id="publicMode" type="button">Public mode</button>
+<button class="secondary" id="restrictedMode" type="button">
+Restricted mode
+</button>
+</div>
+
+<p class="muted" id="modeHelp">
+Public mode permits community participation according
+to the switches below.
+</p>
+
+<div id="settings"></div>
+
+<button class="primary" id="save" type="button">
+Save settings
+</button>
+
+<button id="signout" class="secondary" type="button"
+style="margin-left:8px">
+Sign out
+</button>
+
+</section>
+
+<section class="card warn">
+<h2>Important launch note</h2>
+<p class="muted">
+Restricted mode controls ReBook application permissions.
+It does not password-protect the hosting URL itself.
+To make the entire website inaccessible to visitors,
+configure hosting-level access protection separately.
+Closing registration in this panel must also be paired
+with disabling sign-ups in Supabase Auth.
+</p>
+</section>
+
+<footer>
+ReBook Admin Companion · Never share your password.
+Never place a Supabase service-role key here.
+</footer>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+let client = null;
+
+let settings = {
+  site_mode: 'public',
+  public_can_browse: true,
+  public_can_read: true,
+  registration_enabled: true,
+  book_submissions_enabled: true,
+  borrowing_enabled: true
+};
+
+const $ = id => document.getElementById(id);
+
+const fields = [
+  [
+    'public_can_browse',
+    'Allow everyone to browse physical listings',
+    'Visitors can discover the exchange catalogue.'
+  ],
+  [
+    'public_can_read',
+    'Allow everyone to read open-access books',
+    'Digital reading still depends on each publisher’s licence and access rules.'
+  ],
+  [
+    'registration_enabled',
+    'Allow new registrations',
+    'Also disable sign-ups in Supabase Auth when switched off.'
+  ],
+  [
+    'book_submissions_enabled',
+    'Allow member book submissions',
+    'New physical book listings are accepted.'
+  ],
+  [
+    'borrowing_enabled',
+    'Allow borrowing and exchange requests',
+    'Controls new physical book requests.'
+  ]
+];
+
+function showStatus(message) {
+  $('status').textContent = message;
+}
+
+function draw() {
+  $('panel').classList.remove('hidden');
+
+  $('settings').innerHTML = fields.map(([key, title, description]) => `
+    <div class="field">
+      <div>
+        <strong>${title}</strong>
+        <p>${description}</p>
+      </div>
+      <input
+        class="switch"
+        type="checkbox"
+        data-key="${key}"
+        ${settings[key] ? 'checked' : ''}
+      >
+    </div>
+  `).join('');
+
+  $('modeHelp').textContent =
+    settings.site_mode === 'public'
+      ? 'Public mode: community actions are available when their switches are enabled.'
+      : 'Restricted mode: member submissions and borrowing are disabled for ordinary users.';
+
+  $('publicMode').className =
+    settings.site_mode === 'public' ? '' : 'secondary';
+
+  $('restrictedMode').className =
+    settings.site_mode === 'restricted' ? '' : 'secondary';
+}
+
+$('connect').addEventListener('click', async () => {
+  const button = $('connect');
+
+  try {
+    const url = $('url').value.trim();
+    const key = $('key').value.trim();
+    const email = $('email').value.trim();
+    const password = $('password').value;
+
+    if (!url || !key || !email || !password) {
+      showStatus('Please fill in all four fields.');
+      return;
+    }
+
+    if (!window.supabase) {
+      throw new Error('Supabase library did not load. Refresh the page and try again.');
+    }
+
+    button.disabled = true;
+    button.textContent = 'Connecting...';
+    showStatus('Connecting to Supabase...');
+
+    client = window.supabase.createClient(url, key);
+
+    const { data, error } = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    const { data: loadedSettings, error: settingsError } =
+      await client.rpc('get_rebook_settings');
+
+    if (settingsError) throw settingsError;
+
+    if (!loadedSettings) {
+      throw new Error('No settings were returned by the database.');
+    }
+
+    settings = loadedSettings;
+    draw();
+
+    showStatus('Signed in. Settings loaded successfully.');
+
+  } catch (error) {
+    showStatus('Login failed: ' + (error.message || String(error)));
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Sign in & load settings';
+  }
+});
+
+$('publicMode').addEventListener('click', () => {
+  settings.site_mode = 'public';
+  draw();
+});
+
+$('restrictedMode').addEventListener('click', () => {
+  settings.site_mode = 'restricted';
+  draw();
+});
+
+$('save').addEventListener('click', async () => {
+  try {
+    if (!client) {
+      throw new Error('Please sign in first.');
+    }
+
+    for (const element of document.querySelectorAll('[data-key]')) {
+      settings[element.dataset.key] = element.checked;
+    }
+
+    const { data, error } = await client.rpc(
+      'update_rebook_settings',
+      {
+        p_site_mode: settings.site_mode,
+        p_public_can_browse: settings.public_can_browse,
+        p_public_can_read: settings.public_can_read,
+        p_registration_enabled: settings.registration_enabled,
+        p_book_submissions_enabled: settings.book_submissions_enabled,
+        p_borrowing_enabled: settings.borrowing_enabled
+      }
+    );
+
+    if (error) throw error;
+
+    if (data) settings = data;
+
+    draw();
+    showStatus('Settings saved successfully.');
+
+  } catch (error) {
+    showStatus('Save failed: ' + (error.message || String(error)));
+  }
+});
+
+$('signout').addEventListener('click', async () => {
+  try {
+    if (client) {
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
+    }
+
+    client = null;
+    $('panel').classList.add('hidden');
+    $('password').value = '';
+    showStatus('Signed out successfully.');
+
+  } catch (error) {
+    showStatus('Sign-out failed: ' + (error.message || String(error)));
+  }
+});
+</script>
+
+</body>
+</html>
