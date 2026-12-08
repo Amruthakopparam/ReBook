@@ -1,0 +1,13 @@
+{
+  "name": "rebook-digital-library-book-exchange",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ReBook 2.0 production-oriented prototype with digital library, physical book exchange and Supabase admin controls",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check src/app.js && node --check src/data.js && node --check src/catalog.js && node --check src/digital-library.js && node --check src/reader.js && node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
